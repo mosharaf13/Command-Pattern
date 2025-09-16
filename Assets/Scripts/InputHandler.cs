@@ -2,125 +2,80 @@ using UnityEngine;
 using System.Linq;
 using System.Collections.Generic;
 
-namespace Chapter.Command
+
+public class InputHandler : MonoBehaviour
 {
-    public class InputHandler : MonoBehaviour
+      private bool _isReplaying;
+    private bool _isRecording = false;
+
+    private float _recordingTime;
+    private float _replayTime;
+    private BikeController _bikeController;
+    // private Command _buttonA, _buttonD, _buttonW;
+
+    private Invoker _invoker;
+
+    private Command _turnLeft;
+    private Command _turnRight;
+
+    void Start()
     {
-        // private Invoker _invoker;
-        private bool _isReplaying;
-        private bool _isRecording = false;
-        private BikeController _bikeController;
-        // private Command _buttonA, _buttonD, _buttonW;
-        private SortedList<float, BikeController.Direction> _recordedCommands = 
-            new SortedList<float, BikeController.Direction>();
-        private float _recordingTime;
-        private float _replayTime;
+        _bikeController = FindObjectOfType<BikeController>();
+        _invoker = gameObject.AddComponent<Invoker>();
 
-        void Start()
+        _turnLeft = new TurnLeft(_bikeController);
+        _turnRight = new TurnRight(_bikeController);
+    }
+
+    void Update()
+    {
+
+        if (Input.GetKeyUp(KeyCode.A))
         {
-            _bikeController = FindObjectOfType<BikeController>();
-        }
-
-        void Update()
-        {
-
-            if (Input.GetKeyUp(KeyCode.A))
-            {
-                _bikeController.Turn(BikeController.Direction.Left);
-    
-                if (_isRecording)
-                {
-                    _recordedCommands.Add(_recordingTime, BikeController.Direction.Left); 
-                }
-                
-            }
-
-            if (Input.GetKeyUp(KeyCode.D))
-            {
-                _bikeController.Turn(BikeController.Direction.Right);
-                if (_isRecording)
-                {
-                    _recordedCommands.Add(_recordingTime, BikeController.Direction.Right); 
-                }
-               
-            } 
-
-        }
-
-        void FixedUpdate()
-        {
+            _invoker.invoke(_turnLeft);
             if (_isRecording)
             {
-                _recordingTime += Time.fixedDeltaTime;
-                Debug.Log(_recordingTime);
-            } 
-
-
-            if (_isReplaying)
-            {
-                _replayTime += Time.fixedDeltaTime;
-
-                if (_recordedCommands.Any()) 
-                {
-                    if (Mathf.Approximately(_replayTime, _recordedCommands.Keys[0])) {
-
-                        Debug.Log("Replay Time: " + _replayTime);
-                        Debug.Log("Replay Command: " + _recordedCommands.Values[0]);
-
-                        if (_recordedCommands.Values[0] == BikeController.Direction.Left)
-                        {
-                            _bikeController.Turn(BikeController.Direction.Left);
-                        }
-
-                        if (_recordedCommands.Values[0] == BikeController.Direction.Right)
-                        {
-                            _bikeController.Turn(BikeController.Direction.Right);
-                        }
-                        
-                        
-                        // _recordedCommands.Values[0].Execute();
-                        _recordedCommands.RemoveAt(0);
-                    }
-                }
-                else
-                {
-                    _isReplaying = false;
-                }
-            }               
-        }
-
-        public void Replay()
-        {
-            _replayTime = 0.0f;
-            _isReplaying = true;
+                _invoker.addCommand(_turnLeft);
+            }
             
-            if (_recordedCommands.Count <= 0)
-                Debug.LogError("No commands to replay!");
         }
-        
-        void OnGUI()
+
+        if (Input.GetKeyUp(KeyCode.D))
         {
-            if (GUILayout.Button("Start Recording"))
+            _invoker.invoke(_turnRight);
+            if (_isRecording)
             {
-                _isRecording = true;
-                Debug.Log("Recording now");
+                 _invoker.addCommand(_turnRight);
             }
+            
+        } 
 
-            if (GUILayout.Button("Stop Recording"))
+    }
+
+    void OnGUI()
+    {
+        if (GUILayout.Button("Start Recording"))
+        {
+            _invoker.setRecording(true);
+            _isRecording = true;
+            Debug.Log("Recording now");
+        }
+
+        if (GUILayout.Button("Stop Recording"))
+        {
+            Debug.Log("Stopped recording");
+            _isRecording = false;
+            _invoker.setRecording(false);
+        }
+
+        if (!_isRecording)
+        {
+            if (GUILayout.Button("Start Replay"))
             {
-                Debug.Log("Stopped recording");
+                _bikeController.ResetPosition();
                 _isRecording = false;
-            }
-
-            if (!_isRecording)
-            {
-                if (GUILayout.Button("Start Replay"))
-                {
-                    _bikeController.ResetPosition();
-                    _isRecording = false;
-                    _isReplaying = true;
-                    Replay();
-                }
+                _isReplaying = true;
+                _invoker.Replay();
             }
         }
     }
